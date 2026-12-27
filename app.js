@@ -931,6 +931,11 @@
   Object.assign(world.ja,{'Install app':'アプリをインストール','For offline use, open the hosted site once and use your browser’s Install app or Add to Home Screen option when available.':'オフライン利用にはサイトを一度開き、ブラウザーのアプリのインストールまたはホーム画面への追加を利用してください。'});
   Object.assign(world.ar,{'Install app':'ثبّت التطبيق','For offline use, open the hosted site once and use your browser’s Install app or Add to Home Screen option when available.':'للاستخدام دون اتصال، افتح الموقع مرة واحدة ثم استخدم خيار تثبيت التطبيق أو الإضافة إلى الشاشة الرئيسية إن توفر.'});
   Object.assign(world.fr,{'Install app':'Installer l’application','For offline use, open the hosted site once and use your browser’s Install app or Add to Home Screen option when available.':'Pour une utilisation hors ligne, ouvrez le site une fois et utilisez l’option d’installation ou d’ajout à l’écran d’accueil du navigateur si elle est disponible.'});
+  const offlineLabels={
+    checking:['Checking offline availability…','অফলাইন সুবিধা যাচাই হচ্ছে…','오프라인 사용 가능 여부 확인 중…','オフライン利用の準備を確認中…','جارٍ التحقق من توفر العمل دون اتصال…','Vérification du mode hors ligne…'],
+    ready:['Offline copy is ready on this device.','এই ডিভাইসে অফলাইন কপি প্রস্তুত।','이 기기에 오프라인 사본이 준비되었습니다.','この端末でオフライン利用の準備ができました。','النسخة دون اتصال جاهزة على هذا الجهاز.','La copie hors ligne est prête sur cet appareil.'],
+    unavailable:['Offline setup is unavailable in this browser.','এই ব্রাউজারে অফলাইন ব্যবস্থা পাওয়া যাচ্ছে না।','이 브라우저에서는 오프라인 설정을 사용할 수 없습니다.','このブラウザーではオフライン設定を利用できません。','إعداد العمل دون اتصال غير متاح في هذا المتصفح.','La configuration hors ligne est indisponible dans ce navigateur.']
+  };
   const languages=['en','bn','ko','ja','ar','fr'];
   const browserLocale=typeof navigator!=='undefined'?navigator.language:'';
   const browserLanguage=typeof browserLocale==='string'?browserLocale.split('-')[0].toLowerCase():'en';
@@ -979,7 +984,7 @@
   $('language').addEventListener('change',() => {
     lang=languages.includes($('language').value)?$('language').value:'en';
     try { localStorage.setItem('stovewell-language-v1',lang); } catch (_) {}
-    applyLanguage(); fillCurrencies(); money=formatter(); render();
+    applyLanguage(); fillCurrencies(); money=formatter(); render(); renderOfflineStatus();
     if ($('compare-result').textContent) renderComparison();
   });
   applyLanguage();
@@ -1233,9 +1238,22 @@
     const prompt=installPrompt; installPrompt=null; $('install-app').hidden=true;
     await prompt.prompt();
   });
-  if (typeof navigator!=='undefined' && navigator.serviceWorker && typeof location!=='undefined' && location.protocol==='https:') {
-    navigator.serviceWorker.register('./sw.js').catch(()=>{});
+  let offlineState='checking';
+  function renderOfflineStatus() {
+    const i=languages.indexOf(lang);
+    $('offline-status').textContent=offlineLabels[offlineState][i<0?0:i];
   }
+  if (typeof navigator!=='undefined' && navigator.serviceWorker && typeof location!=='undefined' && location.protocol==='https:') {
+    navigator.serviceWorker.register('./sw.js').then(reg=>{
+      const worker=reg.installing || reg.waiting;
+      if (worker) worker.addEventListener('statechange',()=>{
+        if (worker.state==='redundant' && !reg.active) {offlineState='unavailable'; renderOfflineStatus();}
+      });
+      return navigator.serviceWorker.ready;
+    }).then(()=>{offlineState='ready'; renderOfflineStatus();})
+      .catch(()=>{offlineState='unavailable'; renderOfflineStatus();});
+  } else { offlineState='unavailable'; }
+  renderOfflineStatus();
   try {
     const saved=localStorage.getItem('stovewell-currency-v1'), unit=localStorage.getItem('stovewell-weight-unit-v1');
     const existing=localStorage.getItem('stovewell-ledger-v1') || localStorage.getItem('stovewell-ledger-bdt-v1');
