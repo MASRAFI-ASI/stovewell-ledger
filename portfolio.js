@@ -21,16 +21,18 @@
   }
   function summarize(sites,currency,start,end){
     if(!/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end) || start>end) return null;
-    const rows=sites.filter(s=>s.currency===currency).map(s=>{
+    const rows=sites.filter(s=>currency==='ALL' || s.currency===currency).map(s=>{
       const entries=s.entries.filter(e=>e.date>=start && e.date<=end), sum=C.summarize(entries);
-      return {name:s.name,entries:sum.count,weight:sum.weight,cost:sum.cost};
-    }).sort((a,b)=>b.cost-a.cost || a.name.localeCompare(b.name));
+      return {name:s.name,currency:s.currency,entries:sum.count,weight:sum.weight,cost:sum.cost};
+    }).sort((a,b)=>b.weight-a.weight || a.name.localeCompare(b.name));
     const active=rows.filter(r=>r.entries>0);
-    return {rows,count:active.length,weight:active.reduce((v,r)=>v+r.weight,0),cost:active.reduce((v,r)=>v+r.cost,0)};
+    const costs={};
+    for(const r of active) costs[r.currency]=(costs[r.currency]||0)+r.cost;
+    return {rows,count:active.length,weight:active.reduce((v,r)=>v+r.weight,0),costs,cost:currency==='ALL'?null:(costs[currency]||0)};
   }
   function summaryCsv(report,currency,start,end){
     const cell=v=>{let s=String(v);if(/^[=+@\-\t\r']/.test(s)) s="'"+s;return '"'+s.replace(/"/g,'""')+'"';};
-    return [['Kitchen','Currency','From','To','Entries','Waste (kg)','Estimated cost'],...report.rows.map(r=>[r.name,currency,start,end,r.entries,r.entries?Number(r.weight.toFixed(3)):'',r.entries?Number(r.cost.toFixed(2)):''])].map(r=>r.map(cell).join(',')).join('\r\n');
+    return [['Kitchen','Currency','From','To','Entries','Waste (kg)','Estimated cost'],...report.rows.map(r=>[r.name,r.currency,start,end,r.entries,r.entries?Number(r.weight.toFixed(3)):'',r.entries?Number(r.cost.toFixed(2)):''])].map(r=>r.map(cell).join(',')).join('\r\n');
   }
   const keys=['nav','eyebrow','title','intro','importTitle','name','file','importHint','add','confirm','cancel','overview','sample','start','end','currency','kitchens','weight','cost','action','saved','export','local','exampleMode','savedMode','empty','replace','newSite','badFile','badRange','saveFailed','added','removed','remove','removeConfirm','noData','exampleName'];
   const words={
@@ -41,6 +43,14 @@
     ar:['المحفظة','عرض عدة مطابخ','محفظة المطابخ','قارن سجلات الهدر لعدة مطابخ على هذا الجهاز. استورد ملف Stovewell CSV لكل مطبخ.','إضافة مطبخ أو تحديثه','اسم المطبخ','ملف هدر Stovewell CSV','صدّر ملف كل مطبخ من الأعلى. الاسم والعملة نفسيهما يستبدلان النسخة السابقة.','معاينة الاستيراد','حفظ المطبخ','إلغاء','نظرة عامة','عرض مثال','من','إلى','العملة','مطابخ بها بيانات','الهدر (كغ)','التكلفة المقدرة','إجراء','عرض المطابخ المحفوظة','تصدير ملخص CSV','تبقى النسخ في هذا المتصفح. لا توجد حسابات مشتركة أو مزامنة تلقائية. احتفظ بالملفات الأصلية.','بيانات مثال فقط','مطابخ محفوظة','لا توجد مطابخ بهذه العملة.','استبدال النسخة الحالية','إضافة مطبخ جديد','تعذرت قراءة الملف. اختر ملف CSV صالحاً أقل من 5 ميغابايت.','اختر نطاق تواريخ صالحاً.','تعذر الحفظ. قد تكون مساحة المتصفح ممتلئة.','تم حفظ المطبخ.','تم حذف المطبخ.','إزالة','هل تريد إزالة النسخة المحلية لهذا المطبخ؟','لا بيانات في هذه الفترة','مطبخ مثال'],
     fr:['Portefeuille','VUE MULTI-CUISINES','Portefeuille des cuisines','Comparez les registres de plusieurs cuisines sur cet appareil. Importez le CSV Stovewell de chaque cuisine.','Ajouter ou modifier une cuisine','Nom de la cuisine','CSV des déchets Stovewell','Exportez le CSV de chaque cuisine. Un même nom et une même devise remplacent la copie précédente.','Prévisualiser','Enregistrer la cuisine','Annuler','Vue d’ensemble','Voir un exemple','Du','Au','Devise','Cuisines avec données','Déchets (kg)','Coût estimé','Action','Voir les cuisines enregistrées','Exporter le résumé CSV','Les copies restent dans ce navigateur. Aucun compte partagé ni synchronisation automatique. Gardez les CSV originaux.','Données d’exemple uniquement','Cuisines enregistrées','Aucune cuisine dans cette devise.','Remplacer la copie existante','Ajouter une cuisine','Fichier illisible. Choisissez un CSV Stovewell valide de moins de 5 Mo.','Choisissez une période valide.','Enregistrement impossible. Le stockage est peut-être plein.','Cuisine enregistrée.','Cuisine supprimée.','Supprimer','Supprimer la copie locale de cette cuisine ?','Aucune donnée pour cette période','Cuisine exemple']
   };
+  const extra={
+    en:{allCurrencies:'All currencies',currencyNote:'Weights can be combined across countries. Costs are shown separately by currency without conversion.'},
+    bn:{allCurrencies:'সব মুদ্রা',currencyNote:'দেশভেদে ওজন যোগ করা যায়। মুদ্রা রূপান্তর ছাড়া খরচ আলাদা দেখানো হয়।'},
+    ko:{allCurrencies:'모든 통화',currencyNote:'국가별 무게는 합산할 수 있습니다. 비용은 환산 없이 통화별로 표시됩니다.'},
+    ja:{allCurrencies:'すべての通貨',currencyNote:'国をまたいで重量を合算できます。費用は換算せず通貨別に表示します。'},
+    ar:{allCurrencies:'كل العملات',currencyNote:'يمكن جمع الأوزان عبر البلدان. تظهر التكاليف منفصلة حسب العملة دون تحويل.'},
+    fr:{allCurrencies:'Toutes les devises',currencyNote:'Les poids sont cumulés entre pays. Les coûts restent séparés par devise sans conversion.'}
+  };
   function mount(doc,storage){
     const $=id=>doc.getElementById(id), storageKey='stovewell-portfolio-v1';
     let sites=[], example=false, pending=null, lang='en', sequence=0;
@@ -48,33 +58,37 @@
       const saved=JSON.parse(storage.getItem(storageKey)||'[]');
       if(Array.isArray(saved)) sites=saved.filter(s=>s && typeof s.name==='string' && s.name.trim() && s.name.length<=80 && C.currencies.includes(s.currency) && Array.isArray(s.entries) && s.entries.every(e=>C.valid(e))).slice(0,50);
     } catch(_){}
-    const t=k=>words[lang]?.[keys.indexOf(k)] || words.en[keys.indexOf(k)] || k;
+    const t=k=>extra[lang]?.[k] || words[lang]?.[keys.indexOf(k)] || words.en[keys.indexOf(k)] || k;
     const el=(tag,text)=>{const n=doc.createElement(tag); if(text!==undefined) n.textContent=text; return n;};
     const message=k=>{$('portfolio-status').textContent=t(k);};
     const clearPreview=()=>{pending=null; $('portfolio-preview').hidden=true;};
     const save=next=>{try{storage.setItem(storageKey,JSON.stringify(next));sites=next;return true;}catch(_){message('saveFailed');return false;}};
-    const demo=()=>['A','B','C'].map((letter,i)=>({name:t('exampleName')+' '+letter,currency:$('portfolio-currency').value,entries:C.sample(new Date(),$('portfolio-currency').value).map(e=>({...e,weight:Math.round(e.weight*(i+1)*0.65*1000)/1000}))}));
+    const demo=()=>['A','B','C'].map((letter,i)=>{
+      const selected=$('portfolio-currency').value,currency=selected==='ALL'?['USD','GBP','JPY'][i]:selected;
+      return {name:t('exampleName')+' '+letter,currency,entries:C.sample(new Date(),currency).map(e=>({...e,weight:Math.round(e.weight*(i+1)*0.65*1000)/1000}))};
+    });
     function render(){
       for(const n of doc.querySelectorAll('[data-p]')) n.textContent=t(n.dataset.p);
+      all.textContent=t('allCurrencies');
       $('portfolio-mode').textContent=t(example?'exampleMode':'savedMode');
       $('portfolio-sample').hidden=example; $('portfolio-saved').hidden=!example;
       const currency=$('portfolio-currency').value, start=$('portfolio-start').value, end=$('portfolio-end').value;
       const report=summarize(example?demo():sites,currency,start,end), rows=$('portfolio-rows');
       rows.replaceChildren();
       const number=n=>n.toLocaleString(lang,{maximumFractionDigits:3});
-      const money=n=>new Intl.NumberFormat(lang,{style:'currency',currency}).format(n);
+      const money=(n,c)=>new Intl.NumberFormat(lang,{style:'currency',currency:c}).format(n);
       $('portfolio-count').textContent=report?number(report.count):'—';
       $('portfolio-weight').textContent=report?number(report.weight):'—';
-      $('portfolio-cost').textContent=report?money(report.cost):'—';
+      $('portfolio-cost').textContent=report?(Object.entries(report.costs).map(([c,n])=>money(n,c)).join(' · ') || '—'):'—';
       $('portfolio-export').disabled=!report || !report.rows.length || example;
       if(!report || !report.rows.length){
-        const tr=el('tr'), td=el('td',t(report?'empty':'badRange'));td.colSpan=4;tr.append(td);rows.append(tr);
+        const tr=el('tr'), td=el('td',t(report?'empty':'badRange'));td.colSpan=5;tr.append(td);rows.append(tr);
       } else for(const r of report.rows){
-        const tr=el('tr'); for(const value of [r.name,r.entries?number(r.weight):t('noData'),r.entries?money(r.cost):'—']) tr.append(el('td',value));
+        const tr=el('tr'); for(const value of [r.name,r.currency,r.entries?number(r.weight):t('noData'),r.entries?money(r.cost,r.currency):'—']) tr.append(el('td',value));
         const td=el('td');
         if(!example){const button=el('button',t('remove'));button.type='button';button.className='remove';button.addEventListener('click',()=>{
           if(!window.confirm(t('removeConfirm'))) return;
-          if(save(sites.filter(s=>siteKey(s.name,s.currency)!==siteKey(r.name,currency)))){message('removed');render();}
+          if(save(sites.filter(s=>siteKey(s.name,s.currency)!==siteKey(r.name,r.currency)))){message('removed');render();}
         });td.append(button);}
         tr.append(td);rows.append(tr);
       }
@@ -84,8 +98,9 @@
       const existing=sites.some(s=>siteKey(s.name,s.currency)===siteKey(pending.name,pending.currency));
       $('portfolio-preview-text').textContent=pending.name+' · '+pending.currency+' · '+pending.entries.length+' · '+t(existing?'replace':'newSite');
     }
+    const all=el('option');all.value='ALL';all.dataset.all='true';$('portfolio-currency').append(all);
     for(const code of C.currencies){const opt=el('option',code);opt.value=code;$('portfolio-currency').append(opt);}
-    $('portfolio-currency').value=$('currency').value || 'USD';
+    $('portfolio-currency').value='ALL';
     $('portfolio-start').value=C.daysAgo(6); $('portfolio-end').value=C.dateKey();
     const changeLanguage=()=>{lang=$('language').value;render();};
     $('language').addEventListener('change',changeLanguage);
@@ -107,7 +122,8 @@
       try{
         const next=upsert(sites,pending);
         if(!save(next)) return;
-        $('portfolio-currency').value=pending.currency;example=false;clearPreview();$('portfolio-import').reset();message('added');render();
+        if($('portfolio-currency').value!=='ALL') $('portfolio-currency').value=pending.currency;
+        example=false;clearPreview();$('portfolio-import').reset();message('added');render();
       }catch(_){message('saveFailed');}
     });
     $('portfolio-cancel').addEventListener('click',()=>{sequence++;clearPreview();});

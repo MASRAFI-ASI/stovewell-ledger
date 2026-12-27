@@ -1,4 +1,4 @@
-const CACHE='stovewell-offline-v3';
+const CACHE='stovewell-offline-v4';
 const FILES=['./','./index.html','./styles.css','./core.js','./app.js','./portfolio.js','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
 self.addEventListener('install',event=>{
   event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(FILES.map(path=>new Request(new URL(path,self.registration.scope).href,{cache:'reload'})))).then(()=>self.skipWaiting()));
