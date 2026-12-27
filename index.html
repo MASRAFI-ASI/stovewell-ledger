@@ -14,6 +14,7 @@
 @media(prefers-reduced-motion:reduce){:root{scroll-behavior:auto}}
 .pilot-button{margin-top:20px}.public-note{font-size:12px!important;margin-top:10px!important;max-width:440px}.compare-panel{margin-top:26px}.compare-panel h3{margin-top:0}.compare-panel>p{color:var(--muted);font-size:15px}.compare-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:14px 0}.compare-grid fieldset{border:1px solid var(--line);border-radius:12px;min-width:0;padding:12px;display:grid;gap:5px}.compare-grid legend,.compare-grid label{font-weight:650;font-size:13px}.compare-grid input{width:100%;min-width:0;padding:9px;border:1px solid #c7d5c3;border-radius:8px;background:white;color:var(--ink)}.compare-result{margin:10px 0 0}.compare-result:empty{display:none}@media(max-width:650px){.compare-grid{grid-template-columns:1fr}}
 .csv-actions{display:flex;gap:6px;flex-wrap:wrap}.import-preview{background:#edf4e3;border:1px solid var(--line);padding:12px;border-radius:10px;margin:8px 0}.import-preview p{font-size:13px;margin:0 0 8px}.table-head{flex-wrap:wrap}
+.muted-note{color:var(--muted);font-size:12px;margin:6px 0 0}.panel-head{flex-wrap:wrap}
 
 </style>
 </head>
@@ -63,7 +64,8 @@
       <div class="wrap"><div class="section-head"><div class="eyebrow"><span class="dot"></span> INTERACTIVE WORKSPACE</div><h2>Kitchen waste log</h2><p>Explore sample entries or start your own log. Entries stay in this browser on this device.</p></div>
         <div class="workspace-grid">
           <div class="panel dashboard">
-            <div class="panel-head"><div><h3>Overview</h3><span id="mode-label" class="mode">Sample workspace</span></div><label class="sr-only" for="period">Time period</label><select id="period"><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="all">All dates</option></select></div>
+            <div class="panel-head"><div><h3>Overview</h3><span id="mode-label" class="mode">Sample workspace</span></div><div class="csv-actions"><label class="sr-only" for="period">Time period</label><select id="period"><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="all">All dates</option></select><label class="sr-only" for="currency">Currency</label><select id="currency"><option value="USD">USD</option><option value="BDT">BDT</option></select></div></div>
+            <p class="muted-note">Each currency has its own local log. Switching currencies does not convert amounts.</p>
             <div class="metrics"><div><span>Recorded weight</span><strong id="total-weight">—</strong></div><div><span>Estimated cost</span><strong id="total-cost">—</strong></div><div><span>Entries</span><strong id="total-count">—</strong></div></div>
             <h4>Waste by reason</h4><div id="reason-bars" class="reason-bars"></div>
             <div class="table-head"><h4>Recent entries</h4><div class="csv-actions"><button id="import" class="small-button" type="button">Import CSV</button><button id="export" class="small-button" type="button">Export CSV</button></div></div>
@@ -74,11 +76,11 @@
             <p id="status" class="status" role="status" aria-live="polite"></p>
           </div>
           <form id="entry-form" class="panel entry-form">
-            <h3>Add an entry</h3><p>Use ingredient cost per kilogram for the estimate. Currency is USD in this demo.</p>
+            <h3>Add an entry</h3><p>Use ingredient cost per kilogram for the estimate. Selected currency is <b id="form-currency">USD</b>.</p>
             <label for="date">Date</label><input type="date" id="date" required>
             <label for="item">Item</label><input id="item" maxlength="80" placeholder="e.g. Cooked rice" required>
             <label for="reason">Reason</label><select id="reason"><option>Over-prep</option><option>Spoilage</option><option>Plate waste</option><option>Trim</option><option>Other</option></select>
-            <div class="form-row"><div><label for="weight">Weight (kg)</label><input id="weight" type="number" min="0.001" max="100000" step="0.001" placeholder="0.50" required></div><div><label for="unit-cost">Cost ($/kg)</label><input id="unit-cost" type="number" min="0" max="100000" step="0.01" placeholder="3.00" required></div></div>
+            <div class="form-row"><div><label for="weight">Weight (kg)</label><input id="weight" type="number" min="0.001" max="100000" step="0.001" placeholder="0.50" required></div><div><label for="unit-cost">Cost (<span id="cost-currency">USD</span>/kg)</label><input id="unit-cost" type="number" min="0" max="100000" step="0.01" placeholder="3.00" required></div></div>
             <button class="button primary" type="submit">Save entry <span aria-hidden="true">→</span></button>
             <small>Saving your first entry switches from sample data to your own log.</small>
           </form>
@@ -122,18 +124,20 @@
     for (const e of entries) { weight += e.weight; cost += e.weight * e.unitCost; byReason[e.reason] += e.weight; }
     return {weight, cost, count: entries.length, byReason};
   }
-  function sample(now = new Date()) {
+  function sample(now = new Date(), currency = 'USD') {
+    const bdtCosts=[250,410,340,145,450,540,250,385,450,300];
     return [
       ['Cooked rice', 'Over-prep', 2.4, 2.1], ['Tomatoes', 'Spoilage', 1.8, 3.4],
       ['Pasta', 'Plate waste', 2.2, 2.8], ['Vegetable peel', 'Trim', 1.3, 1.2],
       ['Soup', 'Over-prep', 3.1, 3.7], ['Lettuce', 'Spoilage', 1.6, 4.5],
       ['Cooked rice', 'Over-prep', 2.0, 2.1], ['Salad', 'Plate waste', 1.4, 3.2],
       ['Soup', 'Over-prep', 1.5, 3.7], ['Bread', 'Over-prep', 1.1, 2.5]
-    ].map(([item,reason,weight,unitCost], i) => ({id:'sample-'+i, date:daysAgo(Math.floor(i * 7 / 10), now), item,reason,weight,unitCost}));
+    ].map(([item,reason,weight,unitCost], i) => ({id:'sample-'+i, date:daysAgo(Math.floor(i * 7 / 10), now), item,reason,weight,unitCost:currency==='BDT'?bdtCosts[i]:unitCost}));
   }
-  function csv(entries) {
+  function csv(entries, currency = 'USD') {
+    if (!['USD','BDT'].includes(currency)) throw new Error('Unsupported currency.');
     const cell = v => { let s = String(v); if (/^[=+@\-\t\r']/.test(s)) s = "'" + s; return '"' + s.replace(/"/g,'""') + '"'; };
-    const rows = [['Date','Item','Reason','Weight (kg)','Cost per kg (USD)','Estimated cost (USD)'], ...entries.map(e => [e.date,e.item,e.reason,e.weight,e.unitCost,(e.weight*e.unitCost).toFixed(2)])];
+    const rows = [['Date','Item','Reason','Weight (kg)',`Cost per kg (${currency})`,`Estimated cost (${currency})`], ...entries.map(e => [e.date,e.item,e.reason,e.weight,e.unitCost,(e.weight*e.unitCost).toFixed(2)])];
     return rows.map(r => r.map(cell).join(',')).join('\r\n');
   }
   function compare(baseKg, baseMeals, testKg, testMeals) {
@@ -165,8 +169,10 @@
     row.push(field); if (row.some(v=>v !== '')) rows.push(row);
     return rows;
   }
-  function importCsv(text, now = new Date()) {
-    const rows = parseCsv(text), headers = ['Date','Item','Reason','Weight (kg)','Cost per kg (USD)'];
+  function importCsv(text, now = new Date(), currency = 'USD') {
+    if (!['USD','BDT'].includes(currency)) throw new Error('Unsupported currency.');
+    const rows = parseCsv(text), headers = ['Date','Item','Reason','Weight (kg)',`Cost per kg (${currency})`];
+    if (rows.length && ['Cost per kg (USD)','Cost per kg (BDT)'].includes(rows[0][4]) && rows[0][4] !== headers[4]) throw new Error('This CSV uses a different currency. Switch to the matching log first.');
     if (!rows.length || !headers.every((h,i)=>rows[0][i] === h)) throw new Error('Use a Stovewell CSV export.');
     if (rows.length < 2 || rows.length > 10001) throw new Error('The CSV must contain 1 to 10,000 entries.');
     return rows.slice(1).map((r,i) => {
@@ -194,27 +200,32 @@
 (function () {
   'use strict';
   const C = window.LedgerCore, $ = id => document.getElementById(id);
-  const key = 'stovewell-ledger-v1';
-  const money = new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'});
+  let currency = 'USD';
+  const key = () => currency === 'USD' ? 'stovewell-ledger-v1' : 'stovewell-ledger-bdt-v1';
+  const formatter = () => new Intl.NumberFormat('en-US',{style:'currency',currency});
+  let money = formatter();
   const kg = n => n.toLocaleString('en-US',{maximumFractionDigits:3}) + ' kg';
-  let own = [], mode = 'sample', storageWorks = true, pendingImport = [];
+  let own = [], mode = 'sample', storageWorks = true, pendingImport = [], importVersion=0;
   const newId = () => globalThis.crypto?.randomUUID?.() || Date.now()+'-'+Math.random().toString(36).slice(2);
   function read() {
+    own=[]; mode='sample';
     try {
-      const data = JSON.parse(localStorage.getItem(key) || '[]');
+      const data = JSON.parse(localStorage.getItem(key()) || '[]');
       own = Array.isArray(data) ? data.filter(e => C.valid(e) && typeof e.id === 'string') : [];
       if (own.length) mode = 'own';
+      storageWorks=true;
     } catch (_) { storageWorks = false; }
   }
   function save() {
-    try { localStorage.setItem(key, JSON.stringify(own)); storageWorks = true; }
+    try { localStorage.setItem(key(), JSON.stringify(own)); storageWorks = true; }
     catch (_) { storageWorks = false; }
   }
   function announce(s) { $('status').textContent = s + (storageWorks ? '' : ' Browser storage is unavailable. Export before closing.'); }
-  function current() { return C.inPeriod(mode === 'sample' ? C.sample() : own, $('period').value).sort((a,b) => b.date.localeCompare(a.date)); }
+  function current() { return C.inPeriod(mode === 'sample' ? C.sample(new Date(),currency) : own, $('period').value).sort((a,b) => b.date.localeCompare(a.date)); }
   function element(tag, text, cls) { const el = document.createElement(tag); if (text != null) el.textContent = text; if (cls) el.className = cls; return el; }
   function render() {
     const entries = current(), s = C.summarize(entries);
+    $('currency').value=currency; $('form-currency').textContent=currency; $('cost-currency').textContent=currency;
     $('mode-label').textContent = mode === 'sample' ? 'Sample workspace' : 'Your workspace';
     $('total-weight').textContent = kg(s.weight); $('total-cost').textContent = money.format(s.cost); $('total-count').textContent = s.count;
     const bars = $('reason-bars'); bars.replaceChildren();
@@ -243,6 +254,12 @@
   }
   $('date').value = C.dateKey(); $('date').max = C.dateKey();
   $('period').addEventListener('change',render);
+  $('currency').addEventListener('change',() => {
+    const next=$('currency').value; if (!['USD','BDT'].includes(next) || next===currency) return;
+    currency=next; money=formatter(); $('unit-cost').value=''; clearImport();
+    try { localStorage.setItem('stovewell-currency-v1',currency); } catch (_) {}
+    read(); render(); announce('Opened the '+currency+' log. Amounts are not converted.');
+  });
   $('start-own').addEventListener('click',() => { mode='own'; render(); announce('Your local log is open.'); });
   $('load-sample').addEventListener('click',() => { mode='sample'; render(); announce('Sample data shown. Your own entries remain saved.'); });
   $('entry-form').addEventListener('submit',ev => {
@@ -254,23 +271,24 @@
   });
   $('export').addEventListener('click',() => {
     const entries = current(); if (!entries.length) return;
-    const url = URL.createObjectURL(new Blob(['\ufeff',C.csv(entries)],{type:'text/csv;charset=utf-8'}));
-    const a = element('a'); a.href=url; a.download='stovewell-'+mode+'-'+C.dateKey()+'.csv'; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url),1000); announce('CSV prepared for download.');
+    const url = URL.createObjectURL(new Blob(['\ufeff',C.csv(entries,currency)],{type:'text/csv;charset=utf-8'}));
+    const a = element('a'); a.href=url; a.download='stovewell-'+mode+'-'+currency+'-'+C.dateKey()+'.csv'; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url),1000); announce('CSV prepared for download.');
   });
   function clearImport() {
-    pendingImport=[]; $('import-preview').hidden=true; $('csv-file').value='';
+    importVersion++; pendingImport=[]; $('import-preview').hidden=true; $('csv-file').value='';
   }
   $('import').addEventListener('click',() => $('csv-file').click());
   $('csv-file').addEventListener('change',async () => {
     const file=$('csv-file').files[0]; if (!file) return;
-    clearImport();
+    clearImport(); const version=importVersion, selectedCurrency=currency;
     try {
       if (file.size > 2*1024*1024) throw new Error('Choose a CSV smaller than 2 MB.');
-      pendingImport=C.importCsv(await file.text());
+      const text=await file.text(); if (version!==importVersion) return;
+      pendingImport=C.importCsv(text,new Date(),selectedCurrency);
       const count=C.mergeEntries(own,pendingImport).length;
       $('import-detail').textContent=count+' new entries will be added to your local log. '+(pendingImport.length-count)+' matching entries will be skipped.';
       $('import-confirm').disabled=!count; $('import-preview').hidden=false;
-    } catch (err) { clearImport(); announce('Import failed. '+err.message); }
+    } catch (err) { if (version===importVersion) { clearImport(); announce('Import failed. '+err.message); } }
   });
   $('import-confirm').addEventListener('click',() => {
     const added=C.mergeEntries(own,pendingImport).map(e=>({...e,id:newId()}));
@@ -287,7 +305,8 @@
     const change = r.change === null ? 'Percentage change is undefined with a zero baseline.' : r.change >= 0 ? fmt(r.change)+'% lower recorded waste per 100 meals.' : fmt(-r.change)+'% higher recorded waste per 100 meals.';
     out.textContent='Baseline '+fmt(r.baseline)+' kg / 100 meals · Test '+fmt(r.test)+' kg / 100 meals. '+change;
   });
-  read(); render(); if (!storageWorks) announce('Local storage could not be read.');
+  try { const saved=localStorage.getItem('stovewell-currency-v1'); if (['USD','BDT'].includes(saved)) currency=saved; } catch (_) {}
+  money=formatter(); read(); render(); if (!storageWorks) announce('Local storage could not be read.');
 })();
 
 </script>
