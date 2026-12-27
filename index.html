@@ -13,6 +13,7 @@
 @media(max-width:650px){.wrap{width:calc(100% - 32px)}.nav{min-height:66px}.brand{font-size:18px}.brand-mark{width:35px;height:35px}.nav nav a:not(.nav-cta){display:none}.nav-cta{font-size:12px;padding:8px}.hero-grid,.pilot-grid{grid-template-columns:1fr;gap:30px}.hero-grid{padding:42px 0}.hero h1{font-size:clamp(52px,12vw,75px)}.hero-art{transform:none;justify-self:center}.section{padding:45px 0}.steps{grid-template-columns:1fr;gap:10px}.panel,.pilot-card{padding:16px}.metrics>div{padding:8px}.metrics span{font-size:10px}.hero-actions{gap:14px}.reason-row{grid-template-columns:72px 1fr 45px}}
 @media(prefers-reduced-motion:reduce){:root{scroll-behavior:auto}}
 .pilot-button{margin-top:20px}.public-note{font-size:12px!important;margin-top:10px!important;max-width:440px}.compare-panel{margin-top:26px}.compare-panel h3{margin-top:0}.compare-panel>p{color:var(--muted);font-size:15px}.compare-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:14px 0}.compare-grid fieldset{border:1px solid var(--line);border-radius:12px;min-width:0;padding:12px;display:grid;gap:5px}.compare-grid legend,.compare-grid label{font-weight:650;font-size:13px}.compare-grid input{width:100%;min-width:0;padding:9px;border:1px solid #c7d5c3;border-radius:8px;background:white;color:var(--ink)}.compare-result{margin:10px 0 0}.compare-result:empty{display:none}@media(max-width:650px){.compare-grid{grid-template-columns:1fr}}
+.csv-actions{display:flex;gap:6px;flex-wrap:wrap}.import-preview{background:#edf4e3;border:1px solid var(--line);padding:12px;border-radius:10px;margin:8px 0}.import-preview p{font-size:13px;margin:0 0 8px}.table-head{flex-wrap:wrap}
 
 </style>
 </head>
@@ -65,7 +66,9 @@
             <div class="panel-head"><div><h3>Overview</h3><span id="mode-label" class="mode">Sample workspace</span></div><label class="sr-only" for="period">Time period</label><select id="period"><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="all">All dates</option></select></div>
             <div class="metrics"><div><span>Recorded weight</span><strong id="total-weight">—</strong></div><div><span>Estimated cost</span><strong id="total-cost">—</strong></div><div><span>Entries</span><strong id="total-count">—</strong></div></div>
             <h4>Waste by reason</h4><div id="reason-bars" class="reason-bars"></div>
-            <div class="table-head"><h4>Recent entries</h4><button id="export" class="small-button" type="button">Export CSV</button></div>
+            <div class="table-head"><h4>Recent entries</h4><div class="csv-actions"><button id="import" class="small-button" type="button">Import CSV</button><button id="export" class="small-button" type="button">Export CSV</button></div></div>
+            <input id="csv-file" type="file" accept=".csv,text/csv" hidden>
+            <div id="import-preview" class="import-preview" hidden><p id="import-detail"></p><div class="csv-actions"><button id="import-confirm" class="small-button" type="button">Add to my log</button><button id="import-cancel" class="small-button" type="button">Cancel</button></div></div>
             <div class="table-scroll"><table><thead><tr><th>Date</th><th>Item</th><th>Reason</th><th>kg</th><th>Cost</th><th><span class="sr-only">Action</span></th></tr></thead><tbody id="entries"></tbody></table></div>
             <div class="mode-actions"><button id="start-own" class="small-button" type="button">Start my own log</button><button id="load-sample" class="small-button" type="button">View sample</button></div>
             <p id="status" class="status" role="status" aria-live="polite"></p>
@@ -129,7 +132,7 @@
     ].map(([item,reason,weight,unitCost], i) => ({id:'sample-'+i, date:daysAgo(Math.floor(i * 7 / 10), now), item,reason,weight,unitCost}));
   }
   function csv(entries) {
-    const cell = v => { let s = String(v); if (/^[=+@\-\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g,'""') + '"'; };
+    const cell = v => { let s = String(v); if (/^[=+@\-\t\r']/.test(s)) s = "'" + s; return '"' + s.replace(/"/g,'""') + '"'; };
     const rows = [['Date','Item','Reason','Weight (kg)','Cost per kg (USD)','Estimated cost (USD)'], ...entries.map(e => [e.date,e.item,e.reason,e.weight,e.unitCost,(e.weight*e.unitCost).toFixed(2)])];
     return rows.map(r => r.map(cell).join(',')).join('\r\n');
   }
@@ -138,7 +141,53 @@
     const baseline = baseKg / baseMeals * 100, test = testKg / testMeals * 100;
     return {baseline,test,change:baseline === 0 ? null : (baseline-test)/baseline*100};
   }
-  return {reasons,dateKey,daysAgo,valid,inPeriod,summarize,sample,csv,compare};
+  function parseCsv(text) {
+    const rows = []; let row = [], field = '', quoted = false, closed = false;
+    const s = text.replace(/^\uFEFF/,'');
+    for (let i=0;i<s.length;i++) {
+      const ch=s[i];
+      if (quoted) {
+        if (ch === '"' && s[i+1] === '"') { field+='"'; i++; }
+        else if (ch === '"') { quoted=false; closed=true; }
+        else field+=ch;
+      } else if (ch === '"' && !field && !closed) quoted=true;
+      else if (ch === ',') { row.push(field); field=''; closed=false; }
+      else if (ch === '\n' || ch === '\r') {
+        if (ch === '\r' && s[i+1] === '\n') i++;
+        row.push(field); if (row.some(v=>v !== '')) rows.push(row);
+        row=[]; field=''; closed=false;
+      } else {
+        if (closed || ch === '"') throw new Error('Malformed CSV.');
+        field+=ch;
+      }
+    }
+    if (quoted) throw new Error('Unclosed CSV field.');
+    row.push(field); if (row.some(v=>v !== '')) rows.push(row);
+    return rows;
+  }
+  function importCsv(text, now = new Date()) {
+    const rows = parseCsv(text), headers = ['Date','Item','Reason','Weight (kg)','Cost per kg (USD)'];
+    if (!rows.length || !headers.every((h,i)=>rows[0][i] === h)) throw new Error('Use a Stovewell CSV export.');
+    if (rows.length < 2 || rows.length > 10001) throw new Error('The CSV must contain 1 to 10,000 entries.');
+    return rows.slice(1).map((r,i) => {
+      if (r.length < 5 || !r[3].trim() || !r[4].trim()) throw new Error('Invalid entry at row '+(i+2)+'.');
+      const item=/^'([=+@\-\t\r'])/.test(r[1]) ? r[1].slice(1) : r[1];
+      const e={date:r[0],item,reason:r[2],weight:Number(r[3]),unitCost:Number(r[4])};
+      if (!valid(e,now)) throw new Error('Invalid entry at row '+(i+2)+'.');
+      return e;
+    });
+  }
+  function mergeEntries(existing, incoming) {
+    const fingerprint = e => JSON.stringify([e.date,e.item,e.reason,e.weight,e.unitCost]);
+    const counts = new Map(), seen = new Map(), added = [];
+    for (const e of existing) { const k=fingerprint(e); counts.set(k,(counts.get(k)||0)+1); }
+    for (const e of incoming) {
+      const k=fingerprint(e), n=(seen.get(k)||0)+1; seen.set(k,n);
+      if (n > (counts.get(k)||0)) added.push(e);
+    }
+    return added;
+  }
+  return {reasons,dateKey,daysAgo,valid,inPeriod,summarize,sample,csv,compare,importCsv,mergeEntries};
 });
 
 </script><script>
@@ -148,7 +197,8 @@
   const key = 'stovewell-ledger-v1';
   const money = new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'});
   const kg = n => n.toLocaleString('en-US',{maximumFractionDigits:3}) + ' kg';
-  let own = [], mode = 'sample', storageWorks = true;
+  let own = [], mode = 'sample', storageWorks = true, pendingImport = [];
+  const newId = () => globalThis.crypto?.randomUUID?.() || Date.now()+'-'+Math.random().toString(36).slice(2);
   function read() {
     try {
       const data = JSON.parse(localStorage.getItem(key) || '[]');
@@ -197,7 +247,7 @@
   $('load-sample').addEventListener('click',() => { mode='sample'; render(); announce('Sample data shown. Your own entries remain saved.'); });
   $('entry-form').addEventListener('submit',ev => {
     ev.preventDefault();
-    const e = {id:globalThis.crypto?.randomUUID?.() || Date.now()+'-'+Math.random().toString(36).slice(2), date:$('date').value, item:$('item').value.trim(), reason:$('reason').value, weight:Number($('weight').value), unitCost:Number($('unit-cost').value)};
+    const e = {id:newId(), date:$('date').value, item:$('item').value.trim(), reason:$('reason').value, weight:Number($('weight').value), unitCost:Number($('unit-cost').value)};
     if (!C.valid(e)) { announce('Check the date, item, weight and cost.'); return; }
     own.push(e); mode='own'; save(); $('period').value='all'; render();
     $('item').value=''; $('weight').value=''; $('unit-cost').value=''; announce('Entry saved to your local log.');
@@ -207,6 +257,27 @@
     const url = URL.createObjectURL(new Blob(['\ufeff',C.csv(entries)],{type:'text/csv;charset=utf-8'}));
     const a = element('a'); a.href=url; a.download='stovewell-'+mode+'-'+C.dateKey()+'.csv'; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url),1000); announce('CSV prepared for download.');
   });
+  function clearImport() {
+    pendingImport=[]; $('import-preview').hidden=true; $('csv-file').value='';
+  }
+  $('import').addEventListener('click',() => $('csv-file').click());
+  $('csv-file').addEventListener('change',async () => {
+    const file=$('csv-file').files[0]; if (!file) return;
+    clearImport();
+    try {
+      if (file.size > 2*1024*1024) throw new Error('Choose a CSV smaller than 2 MB.');
+      pendingImport=C.importCsv(await file.text());
+      const count=C.mergeEntries(own,pendingImport).length;
+      $('import-detail').textContent=count+' new entries will be added to your local log. '+(pendingImport.length-count)+' matching entries will be skipped.';
+      $('import-confirm').disabled=!count; $('import-preview').hidden=false;
+    } catch (err) { clearImport(); announce('Import failed. '+err.message); }
+  });
+  $('import-confirm').addEventListener('click',() => {
+    const added=C.mergeEntries(own,pendingImport).map(e=>({...e,id:newId()}));
+    own.push(...added); mode='own'; save(); $('period').value='all'; clearImport(); render();
+    announce(added.length+' entries imported to your local log.');
+  });
+  $('import-cancel').addEventListener('click',() => { clearImport(); announce('Import cancelled.'); });
   $('compare-form').addEventListener('submit',ev => {
     ev.preventDefault();
     const r = C.compare(...['base-kg','base-meals','test-kg','test-meals'].map(id => Number($(id).value)));
