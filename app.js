@@ -1045,6 +1045,7 @@
     const bars = $('reason-bars'); bars.replaceChildren();
     if (!s.weight) bars.append(element('p',t('No entries in this period.'),'empty'));
     const focus=C.focus(entries); $('focus-card').hidden=!focus;
+    $('focus-card').dataset.reason=focus?focus.reason:'';
     if (focus) $('focus-text').textContent=phrase('{reason} accounts for {n}% of recorded weight. {advice}',{
       reason:t(focus.reason),n:(focus.share*100).toLocaleString('en-US',{maximumFractionDigits:1}),advice:t(advice[focus.reason])
     });
