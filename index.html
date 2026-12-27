@@ -16,6 +16,8 @@
 .csv-actions{display:flex;gap:6px;flex-wrap:wrap}.import-preview{background:#edf4e3;border:1px solid var(--line);padding:12px;border-radius:10px;margin:8px 0}.import-preview p{font-size:13px;margin:0 0 8px}.table-head{flex-wrap:wrap}
 .muted-note{color:var(--muted);font-size:12px;margin:6px 0 0}.panel-head{flex-wrap:wrap}
 
+.nav #language{font-size:13px;white-space:nowrap}html[lang="bn"]{font-family:"Nirmala UI","Noto Sans Bengali",sans-serif}html[lang="bn"] .hero h1,html[lang="bn"] .hero h1 em{letter-spacing:0;line-height:1.2}html[lang="bn"] .eyebrow{letter-spacing:0}@media(max-width:480px){.nav .nav-cta{display:none}.nav nav{gap:8px}}
+
 </style>
 </head>
 <body>
@@ -25,7 +27,7 @@
         <svg class="brand-mark" viewBox="0 0 44 44" aria-hidden="true"><rect width="44" height="44" rx="13" fill="#164735"/><path d="M10 28h24M12 24c0-6 4-10 10-10s10 4 10 10H12Z" fill="none" stroke="#d6f58b" stroke-width="2.6" stroke-linecap="round"/><path d="M22 11v3M17 32h10" stroke="#d6f58b" stroke-width="2.6" stroke-linecap="round"/></svg>
         <span>Stovewell <b>Ledger</b></span>
       </a>
-      <nav aria-label="Main navigation"><a href="#how">How it works</a><a href="#demo">Workspace</a><a class="nav-cta" href="#pilot">Pilot guide <span aria-hidden="true">↗</span></a></nav>
+      <nav aria-label="Main navigation"><select id="language" aria-label="Language / ভাষা"><option value="en">English</option><option value="bn">বাংলা</option></select><a href="#how">How it works</a><a href="#demo">Workspace</a><a class="nav-cta" href="#pilot">Pilot guide <span aria-hidden="true">↗</span></a></nav>
     </div>
   </header>
   <main id="top">
@@ -79,7 +81,7 @@
             <h3>Add an entry</h3><p>Use ingredient cost per kilogram for the estimate. Selected currency is <b id="form-currency">USD</b>.</p>
             <label for="date">Date</label><input type="date" id="date" required>
             <label for="item">Item</label><input id="item" maxlength="80" placeholder="e.g. Cooked rice" required>
-            <label for="reason">Reason</label><select id="reason"><option>Over-prep</option><option>Spoilage</option><option>Plate waste</option><option>Trim</option><option>Other</option></select>
+            <label for="reason">Reason</label><select id="reason"><option value="Over-prep">Over-prep</option><option value="Spoilage">Spoilage</option><option value="Plate waste">Plate waste</option><option value="Trim">Trim</option><option value="Other">Other</option></select>
             <div class="form-row"><div><label for="weight">Weight (kg)</label><input id="weight" type="number" min="0.001" max="100000" step="0.001" placeholder="0.50" required></div><div><label for="unit-cost">Cost (<span id="cost-currency">USD</span>/kg)</label><input id="unit-cost" type="number" min="0" max="100000" step="0.01" placeholder="3.00" required></div></div>
             <button class="button primary" type="submit">Save entry <span aria-hidden="true">→</span></button>
             <small>Saving your first entry switches from sample data to your own log.</small>
@@ -200,6 +202,179 @@
 (function () {
   'use strict';
   const C = window.LedgerCore, $ = id => document.getElementById(id);
+
+  const translations = {
+  "How it works": "যেভাবে কাজ করে",
+  "Workspace": "কাজের জায়গা",
+  "Pilot guide": "পাইলট নির্দেশিকা",
+  "KITCHEN OPERATIONS": "রান্নাঘরের কার্যক্রম",
+  "Waste less.": "অপচয় কমান।",
+  "Cook smarter.": "পরিকল্পনা করে রান্না করুন।",
+  "Turn everyday kitchen waste into clear, actionable numbers. Log what gets discarded, see what it costs, and decide what to change next.": "প্রতিদিনের খাবারের অপচয় লিখুন, তার খরচ দেখুন এবং পরের পরিবর্তন ঠিক করুন।",
+  "Try the workspace": "লগ ব্যবহার করুন",
+  "See how it works": "কীভাবে কাজ করে দেখুন",
+  "No account needed for the local demo": "এই ডেমো ব্যবহারে অ্যাকাউন্ট লাগে না",
+  "Kitchen overview": "রান্নাঘরের সারসংক্ষেপ",
+  "SAMPLE DATA": "নমুনা তথ্য",
+  "WASTE LOG · LAST 7 DAYS": "অপচয়ের লগ · গত ৭ দিন",
+  "Recorded waste": "নথিভুক্ত অপচয়",
+  "Estimated cost": "আনুমানিক খরচ",
+  "Daily waste": "দৈনিক অপচয়",
+  "Mon": "সোম",
+  "Tue": "মঙ্গল",
+  "Wed": "বুধ",
+  "Thu": "বৃহস্পতি",
+  "Fri": "শুক্র",
+  "Sat": "শনি",
+  "Sun": "রবি",
+  "Focus on prep waste": "প্রস্তুতির অপচয় দেখুন",
+  "Review the largest recorded category": "সবচেয়ে বেশি নথিভুক্ত শ্রেণি দেখুন",
+  "THE WORKFLOW": "কাজের ধাপ",
+  "From bin to better decisions.": "অপচয়ের হিসাব থেকে সিদ্ধান্ত নিন।",
+  "A simple routine for kitchen teams and the people who manage them.": "রান্নাঘরের কর্মী ও ব্যবস্থাপকদের জন্য সহজ প্রক্রিয়া।",
+  "Weigh and log": "ওজন করে লিখুন",
+  "Record the item, weight, reason and ingredient cost when food is discarded.": "খাবার ফেলার সময় নাম, ওজন, কারণ ও উপকরণের খরচ লিখুন।",
+  "Find the pattern": "ধরন খুঁজুন",
+  "Compare recorded waste by day and reason to see where to investigate.": "দিন ও কারণ অনুযায়ী অপচয় তুলনা করে দেখুন কোথায় নজর দেওয়া দরকার।",
+  "Test a change": "পরিবর্তন পরীক্ষা করুন",
+  "Adjust one prep routine, then compare like-for-like periods using your logs.": "প্রস্তুতির একটি পদ্ধতি বদলে লগ দিয়ে একই ধরনের সময়ের তুলনা করুন।",
+  "INTERACTIVE WORKSPACE": "অপচয়ের লগ",
+  "Kitchen waste log": "রান্নাঘরের অপচয়ের লগ",
+  "Explore sample entries or start your own log. Entries stay in this browser on this device.": "নমুনা দেখুন অথবা নিজের লগ শুরু করুন। তথ্য এই ডিভাইসের ব্রাউজারেই থাকে।",
+  "Overview": "সারসংক্ষেপ",
+  "Sample workspace": "নমুনা লগ",
+  "Your workspace": "আপনার লগ",
+  "Time period": "সময়কাল",
+  "Last 7 days": "গত ৭ দিন",
+  "Last 30 days": "গত ৩০ দিন",
+  "All dates": "সব তারিখ",
+  "Currency": "মুদ্রা",
+  "Each currency has its own local log. Switching currencies does not convert amounts.": "প্রতিটি মুদ্রার লগ আলাদা। মুদ্রা বদলালে টাকার পরিমাণ রূপান্তর হয় না।",
+  "Recorded weight": "নথিভুক্ত ওজন",
+  "Entries": "এন্ট্রি",
+  "Waste by reason": "কারণ অনুযায়ী অপচয়",
+  "Recent entries": "সাম্প্রতিক এন্ট্রি",
+  "Import CSV": "CSV আনুন",
+  "Export CSV": "CSV নামান",
+  "Add to my log": "আমার লগে যোগ করুন",
+  "Cancel": "বাতিল",
+  "Date": "তারিখ",
+  "Item": "খাবারের নাম",
+  "Reason": "কারণ",
+  "Cost": "খরচ",
+  "Action": "করণীয়",
+  "Start my own log": "নিজের লগ শুরু করুন",
+  "View sample": "নমুনা দেখুন",
+  "Add an entry": "এন্ট্রি যোগ করুন",
+  "Use ingredient cost per kilogram for the estimate. Selected currency is": "হিসাবের জন্য প্রতি কেজি উপকরণের খরচ লিখুন। নির্বাচিত মুদ্রা",
+  "Over-prep": "বেশি প্রস্তুত করা",
+  "Spoilage": "নষ্ট হওয়া",
+  "Plate waste": "প্লেটের অপচয়",
+  "Trim": "কাটার অংশ",
+  "Other": "অন্যান্য",
+  "Weight (kg)": "ওজন (কেজি)",
+  "Save entry": "এন্ট্রি রাখুন",
+  "Saving your first entry switches from sample data to your own log.": "প্রথম এন্ট্রি রাখলে নমুনার বদলে আপনার লগ খুলবে।",
+  "PILOT PROGRAM": "পাইলট কর্মসূচি",
+  "Run a two-week kitchen pilot.": "দুই সপ্তাহের রান্নাঘর পাইলট চালান।",
+  "Start with one station. Measure a baseline, test one change, and review the result with your team.": "একটি স্টেশন দিয়ে শুরু করুন। প্রথমে অপচয় মাপুন, একটি পরিবর্তন পরীক্ষা করুন এবং দলের সঙ্গে ফল দেখুন।",
+  "Discuss a pilot on GitHub ↗": "GitHub-এ পাইলট নিয়ে কথা বলুন ↗",
+  "This opens a public GitHub issue and requires a GitHub account. Do not include private information.": "এতে প্রকাশ্য GitHub আলোচনা খুলবে এবং অ্যাকাউন্ট লাগবে। ব্যক্তিগত তথ্য দেবেন না।",
+  "Suggested pilot checklist": "পাইলটের প্রস্তাবিত তালিকা",
+  "Choose a kitchen lead and a consistent weighing method.": "একজন দায়িত্বপ্রাপ্ত কর্মী ও একই ওজন পদ্ধতি ঠিক করুন।",
+  "Log waste for seven days without changing the process.": "পদ্ধতি না বদলে সাত দিন অপচয় লিখুন।",
+  "Test one adjustment for seven days and compare similar service volumes.": "সাত দিন একটি পরিবর্তন পরীক্ষা করে কাছাকাছি পরিবেশনসংখ্যার তুলনা করুন।",
+  "Open the workspace ↑": "লগ খুলুন ↑",
+  "Compare two periods": "দুটি সময়ের তুলনা করুন",
+  "Enter total waste and meals served for comparable services. The result is a descriptive estimate.": "তুলনাযোগ্য সময়ের মোট অপচয় ও পরিবেশনসংখ্যা দিন। ফলটি একটি আনুমানিক বিবরণ।",
+  "Baseline": "প্রথম সময়",
+  "Waste (kg)": "অপচয় (কেজি)",
+  "Meals served": "পরিবেশনসংখ্যা",
+  "Test period": "পরীক্ষার সময়",
+  "Compare periods →": "সময় তুলনা করুন →",
+  "Local prototype · Estimates depend on the data entered.": "স্থানীয় প্রোটোটাইপ · হিসাব দেওয়া তথ্যের ওপর নির্ভর করে।",
+  "No entries in this period.": "এই সময়ে কোনো এন্ট্রি নেই।",
+  "Remove": "মুছুন",
+  "My log": "আমার লগ",
+  "Return to my log": "আমার লগে ফিরুন",
+  "Your local log is open.": "আপনার স্থানীয় লগ খোলা হয়েছে।",
+  "Sample data shown. Your own entries remain saved.": "নমুনা দেখানো হচ্ছে। আপনার এন্ট্রি সংরক্ষিত আছে।",
+  "Check the date, item, weight and cost.": "তারিখ, নাম, ওজন ও খরচ যাচাই করুন।",
+  "Entry saved to your local log.": "এন্ট্রি আপনার লগে রাখা হয়েছে।",
+  "Entry removed.": "এন্ট্রি মুছে ফেলা হয়েছে।",
+  "CSV prepared for download.": "CSV নামানোর জন্য প্রস্তুত।",
+  "Import cancelled.": "আমদানি বাতিল হয়েছে।",
+  "Local storage could not be read.": "স্থানীয় লগ পড়া যায়নি।",
+  "Remove this entry from your local log?": "এই এন্ট্রিটি আপনার লগ থেকে মুছবেন?",
+  "Enter valid weights and positive whole meal counts.": "সঠিক ওজন ও শূন্যের বেশি পূর্ণ পরিবেশনসংখ্যা দিন।",
+  "Percentage change is undefined with a zero baseline.": "প্রথম সময়ের অপচয় শূন্য হলে শতকরা পরিবর্তন হিসাব করা যায় না।",
+  "Browser storage is unavailable. Export before closing.": "ব্রাউজারে তথ্য রাখা যাচ্ছে না। বন্ধ করার আগে CSV নামান।",
+  "e.g. Cooked rice": "যেমন রান্না করা ভাত",
+  "e.g. 20": "যেমন ২০",
+  "e.g. 500": "যেমন ৫০০",
+  "e.g. 16": "যেমন ১৬",
+  "Cooked rice": "রান্না করা ভাত",
+  "Tomatoes": "টমেটো",
+  "Pasta": "পাস্তা",
+  "Vegetable peel": "সবজির খোসা",
+  "Soup": "স্যুপ",
+  "Lettuce": "লেটুস",
+  "Salad": "সালাদ",
+  "Bread": "পাউরুটি"
+};
+  let lang='en';
+  try { if (localStorage.getItem('stovewell-language-v1')==='bn') lang='bn'; } catch (_) {}
+  const t = s => lang==='bn' ? (translations[s] || s) : s;
+  function message(s) {
+    if (lang!=='bn') return s;
+    if (translations[s]) return t(s);
+    let m;
+    if ((m=s.match(/^Opened the (USD|BDT) log\. Amounts are not converted\.$/))) return m[1]+' লগ খোলা হয়েছে। মুদ্রার পরিমাণ রূপান্তর করা হয়নি।';
+    if ((m=s.match(/^(\d+) entries imported to your local log\.$/))) return m[1]+'টি এন্ট্রি আপনার লগে যোগ হয়েছে।';
+    const errors={
+      'Choose a CSV smaller than 2 MB.':'২ MB-এর চেয়ে ছোট CSV বেছে নিন।',
+      'Use a Stovewell CSV export.':'Stovewell থেকে নামানো CSV ব্যবহার করুন।',
+      'The CSV must contain 1 to 10,000 entries.':'CSV-তে ১ থেকে ১০,০০০ এন্ট্রি থাকতে হবে।',
+      'This CSV uses a different currency. Switch to the matching log first.':'CSV-তে অন্য মুদ্রা আছে। আগে সেই মুদ্রার লগ খুলুন।',
+      'Malformed CSV.':'CSV-এর বিন্যাস সঠিক নয়।',
+      'Unclosed CSV field.':'CSV-এর একটি উদ্ধৃতি অসম্পূর্ণ।'
+    };
+    if (s.startsWith('Import failed. ')) {
+      const detail=s.slice(15), row=detail.match(/^Invalid entry at row (\d+)\.$/);
+      return 'আমদানি ব্যর্থ। '+(errors[detail] || (row ? row[1]+' নম্বর সারির তথ্য সঠিক নয়।' : detail));
+    }
+    return s;
+  }
+  const staticText=[];
+  if (document.createTreeWalker && typeof NodeFilter!=='undefined') {
+    const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+    let n;
+    while ((n=walker.nextNode())) {
+      if (['SCRIPT','STYLE'].includes(n.parentElement?.tagName)) continue;
+      const raw=n.nodeValue, key=raw.trim();
+      if (translations[key]) staticText.push({n,raw,key});
+    }
+  }
+  const placeholders=[];
+  if (document.querySelectorAll) {
+    for (const el of document.querySelectorAll('[placeholder]')) {
+      const key=el.getAttribute('placeholder');
+      if (translations[key]) placeholders.push({el,key});
+    }
+  }
+  function applyLanguage() {
+    if (document.documentElement) document.documentElement.lang=lang;
+    for (const {n,raw,key} of staticText) n.nodeValue=raw.replace(key,t(key));
+    for (const {el,key} of placeholders) el.setAttribute('placeholder',t(key));
+    $('language').value=lang;
+  }
+  $('language').addEventListener('change',() => {
+    lang=$('language').value==='bn'?'bn':'en';
+    try { localStorage.setItem('stovewell-language-v1',lang); } catch (_) {}
+    applyLanguage(); render();
+    if ($('compare-result').textContent) renderComparison();
+  });
+  applyLanguage();
   let currency = 'USD';
   const key = () => currency === 'USD' ? 'stovewell-ledger-v1' : 'stovewell-ledger-bdt-v1';
   const formatter = () => new Intl.NumberFormat('en-US',{style:'currency',currency});
@@ -220,36 +395,36 @@
     try { localStorage.setItem(key(), JSON.stringify(own)); storageWorks = true; }
     catch (_) { storageWorks = false; }
   }
-  function announce(s) { $('status').textContent = s + (storageWorks ? '' : ' Browser storage is unavailable. Export before closing.'); }
+  function announce(s) { $('status').textContent = message(s) + (storageWorks ? '' : ' '+t('Browser storage is unavailable. Export before closing.')); }
   function current() { return C.inPeriod(mode === 'sample' ? C.sample(new Date(),currency) : own, $('period').value).sort((a,b) => b.date.localeCompare(a.date)); }
   function element(tag, text, cls) { const el = document.createElement(tag); if (text != null) el.textContent = text; if (cls) el.className = cls; return el; }
   function render() {
     const entries = current(), s = C.summarize(entries);
     $('currency').value=currency; $('form-currency').textContent=currency; $('cost-currency').textContent=currency;
-    $('mode-label').textContent = mode === 'sample' ? 'Sample workspace' : 'Your workspace';
+    $('mode-label').textContent = t(mode === 'sample' ? 'Sample workspace' : 'Your workspace');
     $('total-weight').textContent = kg(s.weight); $('total-cost').textContent = money.format(s.cost); $('total-count').textContent = s.count;
     const bars = $('reason-bars'); bars.replaceChildren();
-    if (!s.weight) bars.append(element('p','No entries in this period.','empty'));
+    if (!s.weight) bars.append(element('p',t('No entries in this period.'),'empty'));
     for (const reason of C.reasons) {
       if (!s.byReason[reason]) continue;
       const row = element('div',null,'reason-row'), track = element('div',null,'bar-track'), fill = element('div',null,'bar-fill');
       fill.style.width = (s.byReason[reason] / s.weight * 100) + '%'; track.append(fill);
-      row.append(element('span',reason),track,element('span',kg(s.byReason[reason]),'reason-value')); bars.append(row);
+      row.append(element('span',t(reason)),track,element('span',kg(s.byReason[reason]),'reason-value')); bars.append(row);
     }
     const tbody = $('entries'); tbody.replaceChildren();
-    if (!entries.length) { const tr = element('tr'), td = element('td','No entries in this period.','empty'); td.colSpan=6; tr.append(td); tbody.append(tr); }
+    if (!entries.length) { const tr = element('tr'), td = element('td',t('No entries in this period.'),'empty'); td.colSpan=6; tr.append(td); tbody.append(tr); }
     for (const e of entries) {
       const tr = element('tr');
-      [e.date,e.item,e.reason,e.weight.toLocaleString('en-US',{maximumFractionDigits:3}),money.format(e.weight*e.unitCost)].forEach(v => tr.append(element('td',v)));
+      [e.date,mode==='sample'?t(e.item):e.item,t(e.reason),e.weight.toLocaleString('en-US',{maximumFractionDigits:3}),money.format(e.weight*e.unitCost)].forEach(v => tr.append(element('td',v)));
       const action = element('td');
       if (mode === 'own') {
-        const btn = element('button','Remove','remove'); btn.type='button'; btn.setAttribute('aria-label','Remove '+e.item+' on '+e.date);
-        btn.addEventListener('click',() => { if (!window.confirm('Remove this entry from your local log?')) return; own = own.filter(x => x.id !== e.id); save(); render(); announce('Entry removed.'); }); action.append(btn);
+        const btn = element('button',t('Remove'),'remove'); btn.type='button'; btn.setAttribute('aria-label','Remove '+e.item+' on '+e.date);
+        btn.addEventListener('click',() => { if (!window.confirm(t('Remove this entry from your local log?'))) return; own = own.filter(x => x.id !== e.id); save(); render(); announce('Entry removed.'); }); action.append(btn);
       }
       tr.append(action); tbody.append(tr);
     }
     $('export').disabled = !entries.length;
-    $('start-own').textContent = mode === 'sample' && own.length ? 'Return to my log' : 'My log';
+    $('start-own').textContent = t(mode === 'sample' && own.length ? 'Return to my log' : 'My log');
     $('start-own').disabled = mode === 'own'; $('load-sample').disabled = mode === 'sample';
   }
   $('date').value = C.dateKey(); $('date').max = C.dateKey();
@@ -286,7 +461,9 @@
       const text=await file.text(); if (version!==importVersion) return;
       pendingImport=C.importCsv(text,new Date(),selectedCurrency);
       const count=C.mergeEntries(own,pendingImport).length;
-      $('import-detail').textContent=count+' new entries will be added to your local log. '+(pendingImport.length-count)+' matching entries will be skipped.';
+      $('import-detail').textContent=lang==='bn'
+        ? count+'টি নতুন এন্ট্রি যোগ হবে। মিলে যাওয়া '+(pendingImport.length-count)+'টি এন্ট্রি বাদ যাবে।'
+        : count+' new entries will be added to your local log. '+(pendingImport.length-count)+' matching entries will be skipped.';
       $('import-confirm').disabled=!count; $('import-preview').hidden=false;
     } catch (err) { if (version===importVersion) { clearImport(); announce('Import failed. '+err.message); } }
   });
@@ -296,15 +473,21 @@
     announce(added.length+' entries imported to your local log.');
   });
   $('import-cancel').addEventListener('click',() => { clearImport(); announce('Import cancelled.'); });
-  $('compare-form').addEventListener('submit',ev => {
-    ev.preventDefault();
+  function renderComparison() {
     const r = C.compare(...['base-kg','base-meals','test-kg','test-meals'].map(id => Number($(id).value)));
     const out = $('compare-result');
-    if (!r) { out.textContent='Enter valid weights and positive whole meal counts.'; return; }
+    if (!r) { out.textContent=t('Enter valid weights and positive whole meal counts.'); return; }
     const fmt = n => n.toLocaleString('en-US',{maximumFractionDigits:2});
+    if (lang==='bn') {
+      const change=r.change===null ? t('Percentage change is undefined with a zero baseline.')
+        : fmt(Math.abs(r.change))+'% '+(r.change>=0?'কম':'বেশি')+' নথিভুক্ত অপচয় প্রতি ১০০ পরিবেশনে।';
+      out.textContent='প্রথম সময় '+fmt(r.baseline)+' কেজি / ১০০ পরিবেশন · পরীক্ষা '+fmt(r.test)+' কেজি / ১০০ পরিবেশন। '+change;
+      return;
+    }
     const change = r.change === null ? 'Percentage change is undefined with a zero baseline.' : r.change >= 0 ? fmt(r.change)+'% lower recorded waste per 100 meals.' : fmt(-r.change)+'% higher recorded waste per 100 meals.';
     out.textContent='Baseline '+fmt(r.baseline)+' kg / 100 meals · Test '+fmt(r.test)+' kg / 100 meals. '+change;
-  });
+  }
+  $('compare-form').addEventListener('submit',ev => { ev.preventDefault(); renderComparison(); });
   try { const saved=localStorage.getItem('stovewell-currency-v1'); if (['USD','BDT'].includes(saved)) currency=saved; } catch (_) {}
   money=formatter(); read(); render(); if (!storageWorks) announce('Local storage could not be read.');
 })();
