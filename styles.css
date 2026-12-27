@@ -12,3 +12,21 @@ html[dir="rtl"] .chart-days{direction:ltr}
 .install-note{margin-top:12px;display:flex;align-items:center;gap:8px;max-width:480px;color:var(--muted);font-size:12px}.install-note [hidden]{display:none}
 
 .nav #language{font-size:13px;white-space:nowrap}html[lang="bn"]{font-family:"Nirmala UI","Noto Sans Bengali",sans-serif}html[lang="bn"] .hero h1,html[lang="bn"] .hero h1 em{letter-spacing:0;line-height:1.2}html[lang="bn"] .eyebrow{letter-spacing:0}@media(max-width:480px){.nav .nav-cta{display:none}.nav nav{gap:8px}}
+
+/* Kitchen portfolio */
+.portfolio-section{background:#f4f5e9;border-bottom:1px solid var(--line)}
+.portfolio-grid{display:grid;grid-template-columns:minmax(230px,.75fr) minmax(0,1.5fr);gap:18px;align-items:start;margin-top:25px}
+.portfolio-form{display:grid;gap:8px}
+.portfolio-form h3,.portfolio-results h3{margin:0}
+.portfolio-form label,.portfolio-filters label{font-size:13px;font-weight:650}
+.portfolio-form input,.portfolio-filters input,.portfolio-filters select{width:100%;min-width:0;padding:9px;border:1px solid #c7d5c3;border-radius:8px;background:white;color:var(--ink)}
+.portfolio-form input[type=file]{font-size:12px}
+.portfolio-form .button{justify-self:start;margin-top:5px}
+.portfolio-filters{display:grid;grid-template-columns:1fr 1fr .75fr;gap:8px;margin-top:14px}
+.portfolio-filters label{display:block;margin-bottom:4px}
+.portfolio-results .metrics strong{overflow-wrap:anywhere}
+.portfolio-results .csv-actions{margin-top:12px}
+.portfolio-results [hidden],.portfolio-form [hidden]{display:none!important}
+html[dir=rtl] .portfolio-results table{text-align:right}
+@media(max-width:850px){.portfolio-grid{grid-template-columns:1fr}}
+@media(max-width:500px){.portfolio-filters{grid-template-columns:1fr 1fr}.portfolio-filters>div:last-child{grid-column:1/-1}.portfolio-results .metrics{grid-template-columns:1fr}}
